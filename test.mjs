@@ -6,7 +6,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,4 +59,63 @@ test("entry names its language in the words alone", () => {
 
 test("entry output is deterministic across runs", () => {
   assert.equal(runEntry(), runEntry());
+});
+
+test("output file byte length equals line length (no hidden bytes)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "roast-test-"));
+  try {
+    execFileSync(process.execPath, ["main.ts"], {
+      cwd: fileURLToPath(new URL(".", import.meta.url)),
+      env: { ...process.env, OUTPUT_DIR: dir },
+      encoding: "utf8",
+    });
+    const bytes = readFileSync(join(dir, "entry.txt"));
+    const text = bytes.toString("utf8");
+    assert.equal(bytes.length, [...text].length, "file must be pure ASCII, no multibyte padding");
+    assert.equal(bytes.length, EXPECTED.length, "byte length must equal line length");
+    assert.equal(bytes[bytes.length - 1], 0x2e, "last byte must be the final period, not a newline");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Runs a patched copy of main.ts where the ROAST literal is swapped for a
+// bad line, and asserts the program refuses to write entry.txt. This
+// exercises the real validateEntryLine() path in main.ts.
+function runPatchedEntry(badLine) {
+  const root = fileURLToPath(new URL(".", import.meta.url));
+  const source = readFileSync(join(root, "main.ts"), "utf8");
+  assert.ok(
+    source.includes(JSON.stringify(EXPECTED)),
+    "main.ts must contain the expected roast literal",
+  );
+  const patched = source.replace(JSON.stringify(EXPECTED), JSON.stringify(badLine));
+  const dir = mkdtempSync(join(tmpdir(), "roast-patch-"));
+  writeFileSync(join(dir, "main.ts"), patched, "utf8");
+  const outDir = join(dir, "out");
+  let failed = false;
+  try {
+    execFileSync(process.execPath, ["main.ts"], {
+      cwd: dir,
+      env: { ...process.env, OUTPUT_DIR: outDir },
+      encoding: "utf8",
+    });
+  } catch {
+    failed = true;
+  }
+  const wroteFile = existsSync(join(outDir, "entry.txt"));
+  rmSync(dir, { recursive: true, force: true });
+  return { failed, wroteFile };
+}
+
+test("validation rejects an empty/whitespace-only line", () => {
+  const { failed, wroteFile } = runPatchedEntry("   ");
+  assert.ok(failed, "program must exit non-zero for a whitespace-only line");
+  assert.ok(!wroteFile, "entry.txt must not be written for a whitespace-only line");
+});
+
+test("validation rejects a multi-line line", () => {
+  const { failed, wroteFile } = runPatchedEntry("first line\nsecond line");
+  assert.ok(failed, "program must exit non-zero for a multi-line line");
+  assert.ok(!wroteFile, "entry.txt must not be written for a multi-line line");
 });
