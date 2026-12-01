@@ -1,45 +1,111 @@
-// One-Line Language Roast — make.fun entry
-// u-kiencx-one-line-language-roast-2f3f1500
-//
-// Writes exactly one line (87 characters, no trailing newline) to
-// /output/entry.txt. Runs on Node 22 (type stripping) with no dependencies.
+// Writes one line to /output/entry.txt. Node 22, no dependencies.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The entry line itself. Chosen because it roasts Rust through the one
-// thing every Rust beginner hits first: the borrow checker. A ten-minute
-// script ballooning into a three-hour fight over ownership is instantly
-// recognizable to anyone who has written Rust, and the "custody battle"
-// framing lands the joke without needing any setup.
-export const ROAST: string =
-  "Rust turns a ten-minute script into a three-hour custody battle over who owns a string.";
+export const ENTRY: string =
+  "JavaScript isn't dynamically typed; it's improv comedy where the only rule is \"yes, and NaN.\"";
 
-// Gate rules from the competition kit: entry.txt must be UTF-8 text of
-// 1 to 160 characters, not only whitespace, and exactly one line.
-export function validateEntryLine(line: string): void {
+export const MAX_CHARS = 160;
+
+export function gateProblems(line: string): string[] {
+  const problems: string[] = [];
   if (line.trim().length === 0) {
-    throw new Error("entry line must not be empty or whitespace-only");
+    problems.push("entry line must not be empty or whitespace-only");
   }
   if (line.includes("\n") || line.includes("\r")) {
-    throw new Error("entry line must be a single line (no newline characters)");
+    problems.push("entry line must be a single line (no newline characters)");
   }
-  if ([...line].length > 160) {
-    throw new Error(
-      `entry line is ${[...line].length} characters, over the 160 limit`,
-    );
+  const chars = [...line].length;
+  if (chars < 1 || chars > MAX_CHARS) {
+    problems.push(`entry line is ${chars} characters, outside the 1-${MAX_CHARS} gate`);
   }
+  for (const ch of line) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code <= 0x1f || code === 0x7f || code === 0x85 || code === 0x2028 || code === 0x2029) {
+      problems.push("entry line must not contain control characters");
+      break;
+    }
+  }
+  return problems;
 }
 
-export function writeEntry(line: string, outputDir: string): string {
-  validateEntryLine(line);
-  mkdirSync(outputDir, { recursive: true });
-  const target = join(outputDir, "entry.txt");
+function cleanDir(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+}
+
+export function resolveOutputDir(argv: string[] = process.argv.slice(2)): string {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--out" || arg === "--output-dir") {
+      const next = cleanDir(argv[i + 1]);
+      if (next !== undefined) return next;
+    }
+    if (arg.startsWith("--out=")) {
+      const value = cleanDir(arg.slice("--out=".length));
+      if (value !== undefined) return value;
+    }
+    if (arg.startsWith("--output-dir=")) {
+      const value = cleanDir(arg.slice("--output-dir=".length));
+      if (value !== undefined) return value;
+    }
+  }
+  for (const arg of argv) {
+    if (!arg.startsWith("-")) {
+      const value = cleanDir(arg);
+      if (value !== undefined) return value;
+    }
+  }
+  return (
+    cleanDir(process.env.MAKEFUN_OUTPUT_DIR) ??
+    cleanDir(process.env.OUTPUT_DIR) ??
+    "/output"
+  );
+}
+
+export function outputPath(dir: string): string {
+  return join(dir, "entry.txt");
+}
+
+export function writeEntry(line: string, dir: string): string {
+  const problems = gateProblems(line);
+  if (problems.length > 0) {
+    throw new Error(problems.join("; "));
+  }
+  mkdirSync(dir, { recursive: true });
+  const target = outputPath(dir);
   writeFileSync(target, line, "utf8");
   return target;
 }
 
-const outputDir: string = process.env.OUTPUT_DIR ?? "/output";
-const target = writeEntry(ROAST, outputDir);
+export function isDirectInvocation(): boolean {
+  const script = process.argv[1];
+  if (script === undefined) return false;
+  try {
+    const entryFile = new URL(import.meta.url).pathname;
+    if (realpathSync(script) === realpathSync(entryFile)) return true;
+    const base = script.replace(/\.(ts|js|mjs)$/, "");
+    for (const ext of [".ts", ".js", ".mjs"]) {
+      try {
+        if (realpathSync(base + ext) === realpathSync(entryFile)) return true;
+      } catch {
+        // candidate path does not exist; try the next one
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
-console.log(`Wrote ${[...ROAST].length} characters to ${target}`);
+if (isDirectInvocation()) {
+  const dir = resolveOutputDir();
+  const target = writeEntry(ENTRY, dir);
+  const written = readFileSync(target, "utf8");
+  if (written !== ENTRY) {
+    throw new Error(`read-back mismatch in ${target}`);
+  }
+  console.log(`Wrote ${[...ENTRY].length} characters to ${target}`);
+}
