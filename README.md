@@ -8,9 +8,9 @@ A [make.fun](https://make.fun/bounty/u-kiencx-one-line-language-roast-2f3f1500) 
 
 ## The line
 
-> JavaScript isn't dynamically typed; it's improv comedy where the only rule is "yes, and NaN."
+> JavaScript's type system only throws an error when a customer screenshots "Hi undefined, your total is $NaN."
 
-**93 characters.** JavaScript's silent coercion, reframed as improv: the language never says no, it just agrees — and the agreement comes back as `NaN`. The punch lands on the last three words.
+**109 characters.** The type system never complains — until a customer screenshots the receipt: `undefined` greets them, `NaN` totals the bill. The punch lands on the last word.
 
 ## How it works
 
@@ -18,7 +18,7 @@ A [make.fun](https://make.fun/bounty/u-kiencx-one-line-language-roast-2f3f1500) 
 
 ```sh
 node main.ts          # writes /output/entry.txt (or $MAKEFUN_OUTPUT_DIR / $OUTPUT_DIR / --out)
-node test.mjs         # 13 tests: exact line, 93 chars, no trailing newline, single line, determinism, output dirs, gate rejections
+node test.mjs         # 17 tests: exact line, 109 chars, no trailing newline, single line, determinism, output dirs, gate rejections
 ```
 
 ## Files

@@ -21,9 +21,9 @@ MUTED = (185, 166, 132)
 BORDER = (107, 86, 54)
 
 LINE_PARTS = [
-    ("JavaScript", GOLD, True),
-    (" isn't dynamically typed; it's improv comedy where the only rule is ", CREAM, False),
-    ('"yes, and NaN."', CORAL, True),
+    ("JavaScript's type system", GOLD, True),
+    (" only throws an error when a customer screenshots ", CREAM, False),
+    ('"Hi undefined, your total is $NaN."', CORAL, True),
 ]
 
 
@@ -95,23 +95,23 @@ def cover():
     w, h = 1280, 720
     img, d = stage_base(w, h)
     f_kick = ImageFont.truetype(MONO_BOLD, 22)
-    f_line = ImageFont.truetype(SERIF, 52)
+    f_line = ImageFont.truetype(SERIF, 44)
     f_meta = ImageFont.truetype(MONO, 20)
     f_chip = ImageFont.truetype(MONO, 18)
-    y = 110
+    y = 96
     kick = "ONE-LINE LANGUAGE ROAST"
     d.text(((w - d.textlength(kick, font=f_kick)) / 2, y), kick, font=f_kick, fill=GOLD)
-    y += 70
+    y += 60
     draw_mic(d, w // 2, y)
-    y += 100
+    y += 108
     lines = wrap(d, LINE_PARTS, f_line, w - 220)
-    y = draw_wrapped(d, lines, f_line, 110, y, 66, w - 220)
-    y += 26
+    y = draw_wrapped(d, lines, f_line, 110, y, 56, w - 220)
+    y += 20
     d.line([(w / 2 - 36, y), (w / 2 + 36, y)], fill=GOLD, width=4)
-    y += 30
-    meta = "93 characters  ·  one line  ·  no trailing newline"
+    y += 24
+    meta = "109 characters  ·  one line  ·  no trailing newline"
     d.text(((w - d.textlength(meta, font=f_meta)) / 2, y), meta, font=f_meta, fill=MUTED)
-    y += 48
+    y += 40
     chips = ["target: JavaScript", "gate: 1-160 chars", "make.fun bounty"]
     widths = [d.textlength(c, font=f_chip) + 28 for c in chips]
     x = (w - sum(widths) - 20 * (len(chips) - 1)) / 2
@@ -138,13 +138,13 @@ def detail():
     y += 40
     d.line([(w / 2 - 36, y), (w / 2 + 36, y)], fill=GOLD, width=4)
     y += 34
-    note = "Silent coercion, reframed as improv: the language never says no."
+    note = "The type system never complains — until a customer screenshots the receipt."
     d.text(((w - d.textlength(note, font=f_note)) / 2, y), note, font=f_note, fill=CREAM)
     y += 48
-    note2 = "It just agrees — and the agreement comes back as NaN."
+    note2 = "undefined greets you. NaN totals the bill."
     d.text(((w - d.textlength(note2, font=f_note)) / 2, y), note2, font=f_note, fill=CREAM)
     y += 66
-    meta = "node main.ts  ->  /output/entry.txt  ·  node test.mjs  ->  13 tests"
+    meta = "node main.ts  ->  /output/entry.txt  ·  node test.mjs  ->  17 tests"
     d.text(((w - d.textlength(meta, font=f_meta)) / 2, y), meta, font=f_meta, fill=MUTED)
     img.save(os.path.join(OUT, "detail.png"))
 
@@ -166,7 +166,7 @@ def mobile():
     y += 40
     d.line([(w / 2 - 36, y), (w / 2 + 36, y)], fill=GOLD, width=4)
     y += 34
-    meta = "93 characters · one line"
+    meta = "109 characters · one line"
     d.text(((w - d.textlength(meta, font=f_meta)) / 2, y), meta, font=f_meta, fill=MUTED)
     y += 44
     meta2 = "make.fun bounty · $2 in USDC"

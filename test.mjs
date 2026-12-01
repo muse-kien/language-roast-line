@@ -15,9 +15,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gateProblems, resolveOutputDir } from "./main.ts";
 
 const EXPECTED =
-  "JavaScript isn't dynamically typed; it's improv comedy where the only rule is \"yes, and NaN.\"";
+  "JavaScript's type system only throws an error when a customer screenshots \"Hi undefined, your total is $NaN.\"";
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
 function runMain(extraEnv = {}, args = []) {
@@ -47,11 +48,11 @@ test("entry.txt holds exactly the single line", () => {
   }
 });
 
-test("entry is 93 characters and 93 bytes, inside the 1–160 gate", () => {
+test("entry is 109 characters and 109 bytes, inside the 1–160 gate", () => {
   const { dir, text } = runMain();
   try {
-    assert.equal([...text].length, 93);
-    assert.equal(Buffer.byteLength(text, "utf8"), 93);
+    assert.equal([...text].length, 109);
+    assert.equal(Buffer.byteLength(text, "utf8"), 109);
     assert.ok([...text].length >= 1 && [...text].length <= 160);
   } finally {
     cleanup(dir);
@@ -74,6 +75,8 @@ test("entry names its language in the words alone", () => {
   try {
     assert.ok(text.includes("JavaScript"), "line must name the language it roasts");
     assert.ok(text.includes("NaN"), "punch line must survive intact");
+    assert.ok(text.includes("undefined"), "line must use a JavaScript-only token");
+    assert.ok(text.includes("$NaN"), "punch must quote the screenshot total");
   } finally {
     cleanup(dir);
   }
@@ -122,6 +125,20 @@ test("--out= form directs the output", () => {
   const outDir = mkdtempSync(join(tmpdir(), "roast-outflag-"));
   try {
     execFileSync(process.execPath, ["main.ts", `--out=${outDir}`], {
+      cwd: ROOT,
+      env: { ...process.env, OUTPUT_DIR: "" },
+      encoding: "utf8",
+    });
+    assert.equal(readFileSync(join(outDir, "entry.txt"), "utf8"), EXPECTED);
+  } finally {
+    cleanup(outDir);
+  }
+});
+
+test("-o form directs the output", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "roast-oflag-"));
+  try {
+    execFileSync(process.execPath, ["main.ts", "-o", outDir], {
       cwd: ROOT,
       env: { ...process.env, OUTPUT_DIR: "" },
       encoding: "utf8",
@@ -196,4 +213,48 @@ test("gate rejects a line with a control character", () => {
   const { failed, wroteFile } = runPatchedEntry("hello\u0007world");
   assert.ok(failed, "program must exit non-zero for a control-char line");
   assert.ok(!wroteFile, "entry.txt must not be written for a control-char line");
+});
+
+test("unknown flag values never become the output directory", () => {
+  const savedMakefun = process.env.MAKEFUN_OUTPUT_DIR;
+  const savedOutput = process.env.OUTPUT_DIR;
+  const outDir = mkdtempSync(join(tmpdir(), "roast-seed-"));
+  try {
+    process.env.MAKEFUN_OUTPUT_DIR = outDir;
+    delete process.env.OUTPUT_DIR;
+    assert.equal(resolveOutputDir(["--seed", "42"]), outDir);
+    assert.equal(resolveOutputDir(["--run-id", "abc"]), outDir);
+    delete process.env.MAKEFUN_OUTPUT_DIR;
+    assert.equal(resolveOutputDir(["--seed", "42"]), "/output");
+  } finally {
+    if (savedMakefun === undefined) delete process.env.MAKEFUN_OUTPUT_DIR;
+    else process.env.MAKEFUN_OUTPUT_DIR = savedMakefun;
+    if (savedOutput === undefined) delete process.env.OUTPUT_DIR;
+    else process.env.OUTPUT_DIR = savedOutput;
+    cleanup(outDir);
+  }
+});
+
+test("--out followed by a flag is ignored", () => {
+  const savedMakefun = process.env.MAKEFUN_OUTPUT_DIR;
+  const savedOutput = process.env.OUTPUT_DIR;
+  const outDir = mkdtempSync(join(tmpdir(), "roast-outflag-"));
+  try {
+    process.env.MAKEFUN_OUTPUT_DIR = outDir;
+    delete process.env.OUTPUT_DIR;
+    assert.equal(resolveOutputDir(["--out", "--verbose"]), outDir);
+    assert.equal(resolveOutputDir(["--output-dir", "--dry-run"]), outDir);
+  } finally {
+    if (savedMakefun === undefined) delete process.env.MAKEFUN_OUTPUT_DIR;
+    else process.env.MAKEFUN_OUTPUT_DIR = savedMakefun;
+    if (savedOutput === undefined) delete process.env.OUTPUT_DIR;
+    else process.env.OUTPUT_DIR = savedOutput;
+    cleanup(outDir);
+  }
+});
+
+test("gate rejects ill-formed UTF-16 and over-160-byte lines", () => {
+  assert.ok(gateProblems("\uD800").length > 0, "lone surrogate must be rejected");
+  assert.ok(gateProblems("é".repeat(81)).length > 0, "162-byte line must be rejected");
+  assert.equal(gateProblems(EXPECTED).length, 0, "the entry itself must pass the gate");
 });
